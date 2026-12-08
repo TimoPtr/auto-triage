@@ -28,9 +28,14 @@ jobs:
     name: Append the item
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # One writer of the index at a time; the others wait in order (up to 100) instead of replacing each other.
     concurrency:
       group: knowledge-index-${{ inputs.slug }}
       cancel-in-progress: false
+      queue: max
+    # The callers' close events only get read access to the default branch's caches, and the index is published there.
+    # The job runs the code of the nightly build on the items that build reads, and checks out no pull request code.
+    cache-mode: write
     permissions:
       contents: read  # checkouts of the consumer repository and of this one
       actions: read  # restore-index downloads the index artifact of an earlier run

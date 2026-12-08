@@ -40,9 +40,11 @@ jobs:
     name: Build the index
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout-minutes }}
+    # One writer of the index at a time; the others wait in order (up to 100) instead of replacing each other.
     concurrency:
       group: knowledge-index-${{ inputs.slug }}
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: read  # checkouts of the consumer repository and of this one
       actions: read  # restore-index and the feedback step download artifacts of earlier runs
@@ -169,6 +171,7 @@ jobs:
             --out .knowledge-bot/eval --model-cache "$KB_MODEL_CACHE"
           if [ -f .knowledge-bot/eval/summary.md ]; then cat .knowledge-bot/eval/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
       # The previous nightly eval (newest default-branch artifact) is the baseline; compare-eval's exit 3 is a finding, not a failure.
+      # A case the previous run scored and this one could not (its expected item left the index) counts as a miss.
       - id: previous-eval
         if: success() && hashFiles('.knowledge-bot/eval/summary.json') != ''
         env:
@@ -191,8 +194,8 @@ jobs:
         run: |
           set -euo pipefail
           status=0
-          node "$BOT_SCRIPTS_DIR/src/cli/compare-eval.ts" .knowledge-bot/eval-previous/cases.jsonl .knowledge-bot/eval/cases.jsonl --json \
-            > .knowledge-bot/eval/comparison.json || status=$?
+          node "$BOT_SCRIPTS_DIR/src/cli/compare-eval.ts" .knowledge-bot/eval-previous/cases.jsonl .knowledge-bot/eval/cases.jsonl \
+            --errors .knowledge-bot/eval/errors.jsonl --json > .knowledge-bot/eval/comparison.json || status=$?
           [ "$status" = "0" ] || [ "$status" = "3" ] || exit "$status"
       - if: steps.previous-eval.outcome == 'success'
         uses: ./.knowledge-bot/auto-triage/actions/report-eval-status

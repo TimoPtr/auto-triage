@@ -47,12 +47,16 @@ export function splitDeclarations(source: string): { name: string; text: string 
   }).filter((d) => d.text);
 }
 
+/**
+ * Files under a directory, hidden directories left out: `.git`, and `.knowledge-bot`, where the
+ * workflows check out this repository and the docs repositories inside the consumer's workspace.
+ */
 async function* walk(dir: string): AsyncGenerator<string> {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.isSymbolicLink()) continue;
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
-    else yield path;
+    if (!entry.isDirectory()) yield path;
+    else if (!entry.name.startsWith('.')) yield* walk(path);
   }
 }
 

@@ -25,11 +25,13 @@ runs:
           echo "Knowledge eval $SLUG: no previous run to compare against" >> "$GITHUB_STEP_SUMMARY"
           exit 0
         fi
-        read -r n delta lo hi regression < <(node -e '
+        read -r n delta lo hi regression lost < <(node -e '
           const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
           const f = (x) => Number(x).toFixed(1);
-          console.log([c.n, f(c.deltaRecallAt5), f(c.ci95[0]), f(c.ci95[1]), c.regression ? "true" : "false"].join(" "));' "$COMPARISON")
-        line="Knowledge eval $SLUG: $n paired cases, recall@5 ${delta} points against the previous run (95% CI ${lo} to ${hi})"
+          console.log([c.n, f(c.deltaRecallAt5), f(c.ci95[0]), f(c.ci95[1]), c.regression ? "true" : "false", c.lost ?? 0].join(" "));' "$COMPARISON")
+        cases="$n paired cases"
+        [ "$lost" = "0" ] || cases="$cases ($lost no longer scored, counted as misses)"
+        line="Knowledge eval $SLUG: $cases, recall@5 ${delta} points against the previous run (95% CI ${lo} to ${hi})"
         [ "$regression" = "true" ] && line="$line: REGRESSION"
         echo "$line" >> "$GITHUB_STEP_SUMMARY"
         [ "$TRACKING" = "true" ] || exit 0

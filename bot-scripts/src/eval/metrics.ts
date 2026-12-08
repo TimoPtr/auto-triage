@@ -27,7 +27,8 @@ export interface CaseResult {
 
 export interface RetrievalMetrics { n: number; recallAt5: number; mrr: number }
 export interface GateMetrics { threshold: number; precision: number | null; specificity: number | null; sensitivity: number | null; positives: number; negatives: number }
-export interface Comparison { n: number; deltaRecallAt5: number; ci95: [number, number]; regression: boolean }
+/** `lost` of the `n` paired cases could not be scored by run B and count as misses there. */
+export interface Comparison { n: number; lost: number; deltaRecallAt5: number; ci95: [number, number]; regression: boolean }
 
 const points = (count: number, total: number): number => (total === 0 ? 0 : (100 * count) / total);
 const ratio = (count: number, total: number): number | null => (total === 0 ? null : (100 * count) / total);
@@ -74,12 +75,22 @@ export function gateSweep(results: CaseResult[]): GateMetrics[] {
 }
 
 /**
- * Paired comparison of two runs on the positive cases both scored: the recall
- * at 5 difference of B minus A in points, with a percentile bootstrap interval.
+ * Paired comparison of two runs on the positive cases A scored: the recall at 5
+ * difference of B minus A in points, with a percentile bootstrap interval. A case
+ * named in `lostInB` (B failed to score it, for instance because its expected item
+ * left the index) counts as a miss in B; a case B does not know at all is left out.
  */
-export function compareRuns(a: CaseResult[], b: CaseResult[], { resamples = BOOTSTRAP_RESAMPLES, seed = 1 } = {}): Comparison {
+export function compareRuns(a: CaseResult[], b: CaseResult[], { resamples = BOOTSTRAP_RESAMPLES, seed = 1, lostInB = [] as Iterable<string> } = {}): Comparison {
   const inB = new Map(b.filter((r) => r.positive).map((r) => [r.id, r]));
-  const pairs = a.filter((r) => r.positive && inB.has(r.id)).map((r) => (hit(inB.get(r.id)!) ? 1 : 0) - (hit(r) ? 1 : 0));
+  const lostIds = new Set(lostInB);
+  const pairs: number[] = [];
+  let lost = 0;
+  for (const r of a) {
+    if (!r.positive) continue;
+    const other = inB.get(r.id);
+    if (other) pairs.push((hit(other) ? 1 : 0) - (hit(r) ? 1 : 0));
+    else if (lostIds.has(r.id)) { pairs.push(hit(r) ? -1 : 0); lost += 1; }
+  }
   const n = pairs.length;
   const mean = (xs: number[]) => (xs.length ? (100 * xs.reduce((s, x) => s + x, 0)) / xs.length : 0);
   const delta = mean(pairs);
@@ -89,5 +100,5 @@ export function compareRuns(a: CaseResult[], b: CaseResult[], { resamples = BOOT
   deltas.sort((x, y) => x - y);
   const at = (q: number) => (deltas.length ? deltas[Math.min(deltas.length - 1, Math.floor(q * deltas.length))] : 0);
   const ci95: [number, number] = [at(0.025), at(0.975)];
-  return { n, deltaRecallAt5: delta, ci95, regression: delta < -REGRESSION_POINTS && ci95[1] < 0 };
+  return { n, lost, deltaRecallAt5: delta, ci95, regression: delta < -REGRESSION_POINTS && ci95[1] < 0 };
 }

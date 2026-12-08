@@ -124,7 +124,8 @@ Under `providers.github.<owner/repo>`:
 - `docs`: a markdown tree with front matter, read from a checkout and linked by slug or id when
   they stay on the docs site.
 - `code`: Kotlin sources as one chunk per top-level declaration, with the string resource keys it
-  uses; maintainer audience.
+  uses; maintainer audience. Hidden directories (`.git`, the `.knowledge-bot` checkouts of the
+  workflows) are never read.
 - `files`: Android string resources (`strings`) or markdown trees such as agent skills (`markdown`).
 
 Under `providers.discourse.<host>`: the topics of the named categories (slug or id) with their
@@ -253,14 +254,21 @@ issue or pull request closes. Inputs: `slug`, `config`, `item` (`issue:<n>` or `
           slug: android
           item: ${{ github.event_name == 'issues' && format('issue:{0}', github.event.issue.number) || format('pull:{0}', github.event.pull_request.number) }}
 
-Builds and appends of one slug share a concurrency group, so an append waits for a running build.
-GitHub keeps one pending run per group: closes that pile up during a long build show as cancelled
-and are covered by the next nightly rebuild. An append that changes nothing (a bot pull request
-that was never indexed) publishes nothing.
+Builds and appends of one slug share a concurrency group with `queue: max`, so an append waits for a
+running build and closes that pile up during a long build run one after the other, in order. GitHub
+keeps up to 100 pending runs per group; beyond that a close shows as cancelled and is covered by the
+next nightly build. An append that changes nothing (a bot pull request that was never indexed)
+publishes nothing.
 
 `pull_request_target` is deliberate: a `pull_request` run from a fork writes the cache into the
 fork's scope, invisible to the nightly build. The called workflow never checks out pull request
 code; it reads the API with the workflow token only.
+
+GitHub gives a run triggered by `issues` or `pull_request_target` read-only access to the caches of
+the default branch, so the append job declares `cache-mode: write` to publish the index where the
+triage restores it. It adds no input the nightly build does not already read with write access: the
+same scripts index the same issue or pull request. A caller that sets `cache-mode: read` on its job
+is refused at start-up.
 
 ### Triage
 
@@ -297,7 +305,8 @@ calls it from a thin workflow that owns the triggers:
           contents: read
           actions: read
           issues: write
-          pull-requests: read     # gh-aw's own conclusion jobs ask for it
+          checks: read            # gh-aw's own conclusion job asks for it
+          pull-requests: read     # gh-aw's own conclusion job asks for it
           copilot-requests: write
         with:
           issue-number: ${{ github.event.issue.number || inputs.issue-number }}
@@ -305,8 +314,8 @@ calls it from a thin workflow that owns the triggers:
           label: ${{ github.event.label.name || '' }}
 
 Every permission a generated job asks for must be granted by the caller or GitHub refuses the call
-at start-up (hence `pull-requests: read` for gh-aw's conclusion jobs, and no reaction on the
-issue). The Copilot engine runs on the workflow token with `copilot-requests: write`; no secret is
+at start-up (hence `checks: read` and `pull-requests: read` for gh-aw's conclusion job, and no
+reaction on the issue). The Copilot engine runs on the workflow token with `copilot-requests: write`; no secret is
 added. A `labeled` event runs only for `ai-recheck`, which is removed again so it can be
 re-applied; a manual run passes `dispatch`. The caller's `if` matters: a run that the called
 workflow refused would still be created by the caller's trigger and wait in its concurrency group.
@@ -584,10 +593,12 @@ trusting a production number.
 
 ### Compare two runs
 
-    npm run compare-eval -- eval-out/a/cases.jsonl eval-out/b/cases.jsonl
+    npm run compare-eval -- eval-out/a/cases.jsonl eval-out/b/cases.jsonl [--errors eval-out/b/errors.jsonl]
 
 Pairs the positive cases both runs scored and reports the recall at 5 difference of B minus A with
-a bootstrap 95 percent interval. A drop of more than 5 points whose interval excludes zero is a
+a bootstrap 95 percent interval. With `--errors`, a case that A scored and B could not (its expected
+item left the index) is paired as a miss in B, so a source that drops out of the index shows as a
+drop instead of shrinking the comparison; a case B does not know at all is left out. A drop of more than 5 points whose interval excludes zero is a
 regression: exit code 3, for a workflow to gate on. Smaller moves are noise at this case count.
 
 ### Bake-off
@@ -684,8 +695,9 @@ run summary names the suppressed issue.
 
 **Eval regression.** When the build evaluated the test split, it restores the previous nightly
 `eval-<slug>` artifact (directory mode of `restore-artifact.sh`: default-branch runs only, plain
-regular files only), runs `compare-eval` on the two `cases.jsonl` and `report-eval-status` writes
-the paired delta of recall at 5 with its interval to the summary. A regression (drop above 5 points
+regular files only), runs `compare-eval` on the two `cases.jsonl` with the new run's `errors.jsonl`,
+so a case that can no longer be scored counts as a miss, and `report-eval-status` writes the paired
+delta of recall at 5 with its interval to the summary. A regression (drop above 5 points
 with the interval excluding zero) opens or comments the tracking issue `Knowledge eval <slug>:
 regression`; a clean comparison closes it. A build without a previous artifact or without eval
 cases says so and stays green.
