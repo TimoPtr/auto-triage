@@ -65,3 +65,22 @@ test('readCode does not throw on a file whose string keys would exceed the chunk
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('readCode leaves hidden directories out, such as the checkouts under .knowledge-bot', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'kb-code-'));
+  try {
+    const source = 'package io.ha\n\nclass A\n';
+    for (const rel of ['app/src/main', '.knowledge-bot/auto-triage/app/src/main', 'app/.hidden']) {
+      mkdirSync(join(dir, rel), { recursive: true });
+      writeFileSync(join(dir, rel, 'A.kt'), source);
+    }
+    const out = [];
+    for await (const i of readCode({ repo: 'o/r', checkoutPath: dir, options })) out.push(i.sourceId);
+    assert.deepEqual(out, ['app/src/main/A.kt']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -67,3 +67,19 @@ test('compare is deterministic for a seed', () => {
   assert.deepEqual([again(), again()], first);
   assert.ok(first.every((x) => x >= 0 && x < 1));
 });
+
+test('compare counts a case run B could no longer score as a miss', () => {
+  const a = Array.from({ length: 40 }, (_, i) => result(`c${i}`, 1, 0.9));
+  const b = a.slice(0, 20);
+  const lostInB = a.slice(20).map((r) => r.id);
+  const without = compareRuns(a, b);
+  assert.deepEqual([without.n, without.lost, without.regression], [20, 0, false], 'unlisted cases stay out of the comparison');
+  const c = compareRuns(a, b, { lostInB });
+  assert.deepEqual([c.n, c.lost, c.deltaRecallAt5, c.regression], [40, 20, -50, true]);
+});
+
+test('compare ignores a lost case that run A missed or never scored', () => {
+  const a = [result('hit', 1, 0.9), result('miss', null, 0.2), result('n', 1, 0.9, false)];
+  const c = compareRuns(a, [result('hit', 1, 0.9)], { lostInB: ['miss', 'n', 'unknown'] });
+  assert.deepEqual([c.n, c.lost, c.deltaRecallAt5], [2, 1, 0]);
+});

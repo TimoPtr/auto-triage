@@ -39,3 +39,19 @@ test('the reusable workflows expose the artifact retention and pass it to every 
     for (const block of publishes) assert.match(block, /retention-days: \$\{\{ inputs\.retention-days \}\}/, `${rel}: ${block}`);
   }
 });
+
+test('the index writers share one concurrency group and queue instead of replacing each other', () => {
+  const groups = ['../../../.github/workflows/build-index.yml', '../../../.github/workflows/append-on-close.yml'].map((rel) => {
+    const block = /\n {4}concurrency:\n((?: {6}[^\n]+\n)+)/.exec(read(rel))?.[1] ?? '';
+    assert.match(block, /queue: max\n/, `${rel} keeps every pending run`);
+    assert.match(block, /cancel-in-progress: false\n/, `${rel} never cancels a running writer`);
+    return /group: (\S+)/.exec(block)?.[1];
+  });
+  assert.ok(groups[0]);
+  assert.equal(groups[1], groups[0]);
+});
+
+test('the append job can write the cache it publishes the index to', () => {
+  // issues and pull_request_target runs only read the default branch's caches unless the job asks for more
+  assert.match(read('../../../.github/workflows/append-on-close.yml'), /\n {4}cache-mode: write\n/);
+});
