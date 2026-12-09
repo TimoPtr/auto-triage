@@ -278,7 +278,7 @@ safe-outputs:
 
 You judge whether earlier material answers a new issue. `/tmp/gh-aw/agent/handoff.json` holds the issue (`issue`) and up to ten excerpts (`excerpts`) retrieved from the project's knowledge base: earlier issues and pull requests with their outcome, forum topics, documentation pages, and maintainer-facing code excerpts.
 
-The file is too large to print at once. Read it with exactly these four commands, together in your first turn, and with nothing else (`jq` and `cat` are the only tools that work here; there is no Python):
+The file is too large to print at once, and so is the combined output of the commands below. Read it with exactly these four commands, each as its own shell call (never chained or joined in one call), all four in your first turn, and with nothing else: `jq` and `cat` are the only commands that work here, there is no Python and you cannot write files.
 
 ```
 jq -c '{issue, excerpts: .excerpts[0:3]}' /tmp/gh-aw/agent/handoff.json
