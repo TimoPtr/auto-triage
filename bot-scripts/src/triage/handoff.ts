@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Ajv, type ValidateFunction } from 'ajv';
 import type { RetrievalResult } from '../retrieval/retrieve.ts';
+import { NO_THREAD, type Thread, type ThreadEntry } from './thread.ts';
 
-export const HANDOFF_VERSION = 1;
+export const HANDOFF_VERSION = 2;
 /** Excerpts handed to the agent; the renderer filters by audience afterwards. */
 export const HANDOFF_EXCERPTS = 10;
 export const EXCERPT_MAX_CHARS = 1200;
@@ -28,7 +29,12 @@ export interface Excerpt {
   heading: string | null;
   date: string;
   audience: string;
+  /** The chunk that matched the search. */
   text: string;
+  /** Other parts of the same issue, pull request, discussion or forum topic, in conversation order; empty for docs and code. */
+  thread: ThreadEntry[];
+  /** Parts of the thread left out by the size budget. */
+  threadOmitted: number;
   outcome: ExcerptOutcome | null;
   scores: { similarity: number | null; lexical: number | null; fused: number };
 }
@@ -36,7 +42,7 @@ export interface Excerpt {
 export interface HandoffIssue { number: number; title: string; body: string; logs: string | null; labels: string[]; createdAt: string }
 
 export interface Handoff {
-  version: 1;
+  version: 2;
   product: { name: string; slug: string };
   repository: string;
   issue: HandoffIssue;
@@ -71,11 +77,12 @@ function outcomeOf(result: RetrievalResult, fixedBy: string[], { release, releas
   }
 }
 
-/** One retrieval result as the agent sees it: numbered, trimmed, with the outcome fields the renderer shows. */
-export function toExcerpt(result: RetrievalResult, id: number, fixedBy: string[], release: ReleaseInfo = NO_RELEASE): Excerpt {
+/** One retrieval result as the agent sees it: numbered, trimmed, with the rest of its thread and the outcome fields the renderer shows. */
+export function toExcerpt(result: RetrievalResult, id: number, fixedBy: string[], release: ReleaseInfo = NO_RELEASE, thread: Thread = NO_THREAD): Excerpt {
   return {
     id, source: result.source, origin: result.origin, url: result.url, title: result.title, heading: result.heading,
     date: result.createdAt.slice(0, 10), audience: result.audience, text: result.text.slice(0, EXCERPT_MAX_CHARS),
+    thread: thread.entries, threadOmitted: thread.omitted,
     outcome: outcomeOf(result, fixedBy, release),
     scores: { similarity: result.scores.itemSimilarity ?? result.scores.similarity, lexical: result.scores.lexical, fused: result.scores.fused },
   };

@@ -9,7 +9,7 @@ export const result = (over: Partial<RetrievalResult> = {}): RetrievalResult => 
 });
 
 export const sampleHandoff = (): Handoff => ({
-  version: 1, product: { name: 'Android', slug: 'android' }, repository: 'o/r',
+  version: 2, product: { name: 'Android', slug: 'android' }, repository: 'o/r',
   issue: { number: 7612, title: 'Widget frozen', body: 'Widget frozen after reboot', logs: null, labels: [], createdAt: '2026-10-20T00:00:00Z' },
   excerpts: [toExcerpt(result(), 0, ['#5644'])],
   thresholds: { answer: 75, links: 45 },
