@@ -307,6 +307,7 @@ calls it from a thin workflow that owns the triggers:
           issues: write
           checks: read            # gh-aw's own conclusion job asks for it
           pull-requests: read     # gh-aw's own conclusion job asks for it
+          id-token: write         # gh-aw's own activation and conclusion jobs ask for it (gh-aw 1.4)
           copilot-requests: write
         with:
           issue-number: ${{ github.event.issue.number || inputs.issue-number }}
@@ -314,7 +315,7 @@ calls it from a thin workflow that owns the triggers:
           label: ${{ github.event.label.name || '' }}
 
 Every permission a generated job asks for must be granted by the caller or GitHub refuses the call
-at start-up (hence `checks: read` and `pull-requests: read` for gh-aw's conclusion job, and no
+at start-up (hence `checks: read`, `pull-requests: read` and `id-token: write` for gh-aw's own jobs, and no
 reaction on the issue). The Copilot engine runs on the workflow token with `copilot-requests: write`; no secret is
 added. A `labeled` event runs only for `ai-recheck`, which is removed again so it can be
 re-applied; a manual run passes `dispatch`. The caller's `if` matters: a run that the called
@@ -342,7 +343,7 @@ What happens, in three jobs:
    agent time and posts nothing. This job holds `issues: write` to remove the `ai-recheck` label;
    that is the one write scope outside the posting job, and no dependency code runs with its token
    (the index restore uses it for the read-only artifact fallback).
-2. **Agent.** `claude-sonnet-5` on the Copilot engine, five turns, no network, no GitHub tools,
+2. **Agent.** `claude-sonnet-5` on the Copilot engine, eight turns, no network, no GitHub tools,
    `bash` limited to `cat`, `jq`, `head`, `wc` plus gh-aw's defaults (`ls`, `grep`, `sort`, `yq`
    and the like, and its file `write` tool on any path of the sandbox). It reads
    `/tmp/gh-aw/agent/handoff.json` and calls `post_triage_verdict` once with `confidence` (0 to
@@ -375,7 +376,7 @@ denied tool, the per-run credit cap) are excluded and show only in the run summa
 billing and configuration failures still open an issue. Decide who in the consumer watches that
 label.
 
-Cost: one model run per triaged issue, bounded by five turns and fifteen minutes; the gate keeps
+Cost: one model run per triaged issue, bounded by eight turns and fifteen minutes; the gate keeps
 pull requests, bot issues and low-similarity issues from reaching the model.
 
 Two things about a called gh-aw workflow, learned on the first runs: its prompt must be embedded

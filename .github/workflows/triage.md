@@ -148,7 +148,8 @@ engine:
   id: copilot
   model: claude-sonnet-5
 
-max-turns: 5
+# Four reads of the handoff and the verdict, with slack for one retry.
+max-turns: 8
 network: {}
 tools:
   github: false
@@ -275,7 +276,16 @@ safe-outputs:
 
 # Knowledge bot triage
 
-You judge whether earlier material answers a new issue. Read `/tmp/gh-aw/agent/handoff.json`. It holds the issue (`issue`) and up to ten excerpts (`excerpts`) retrieved from the project's knowledge base: earlier issues and pull requests with their outcome, forum topics, documentation pages, and maintainer-facing code excerpts.
+You judge whether earlier material answers a new issue. `/tmp/gh-aw/agent/handoff.json` holds the issue (`issue`) and up to ten excerpts (`excerpts`) retrieved from the project's knowledge base: earlier issues and pull requests with their outcome, forum topics, documentation pages, and maintainer-facing code excerpts.
+
+The file is too large to print at once. Read it with exactly these four commands, together in your first turn, and with nothing else (`jq` and `cat` are the only tools that work here; there is no Python):
+
+```
+jq -c '{issue, excerpts: .excerpts[0:3]}' /tmp/gh-aw/agent/handoff.json
+jq -c '.excerpts[3:6]' /tmp/gh-aw/agent/handoff.json
+jq -c '.excerpts[6:9]' /tmp/gh-aw/agent/handoff.json
+jq -c '.excerpts[9:]' /tmp/gh-aw/agent/handoff.json
+```
 
 Each excerpt has `text`, the part that matched the search. An excerpt of an issue, pull request, discussion or forum topic also has `thread`: the other parts of the same conversation in order (the opening post, comments, the accepted answer), each with its `kind`, the `role` of its author (`reporter`, `maintainer` or `user`), its `date` and its `text`. `threadOmitted` counts the parts left out for size. Read the thread before you judge an excerpt: it often holds the cause, the workaround or the fix that the matched part lacks. What a `maintainer` wrote outweighs what a `user` wrote, and a later part outweighs an earlier one it corrects.
 
