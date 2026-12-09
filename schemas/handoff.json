@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["version", "product", "repository", "issue", "excerpts", "thresholds", "retrieval"],
   "properties": {
-    "version": { "const": 1 },
+    "version": { "const": 2 },
     "product": {
       "type": "object",
       "additionalProperties": false,
@@ -32,7 +32,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "source", "origin", "url", "title", "heading", "date", "audience", "text", "outcome", "scores"],
+        "required": ["id", "source", "origin", "url", "title", "heading", "date", "audience", "text", "thread", "threadOmitted", "outcome", "scores"],
         "properties": {
           "id": { "type": "integer", "minimum": 0 },
           "source": { "type": "string" },
@@ -43,6 +43,21 @@
           "date": { "type": "string" },
           "audience": { "enum": ["user", "developer", "maintainer"] },
           "text": { "type": "string" },
+          "thread": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "role", "date", "text"],
+              "properties": {
+                "kind": { "type": "string" },
+                "role": { "enum": ["reporter", "maintainer", "user", null] },
+                "date": { "type": "string" },
+                "text": { "type": "string" }
+              }
+            }
+          },
+          "threadOmitted": { "type": "integer", "minimum": 0 },
           "outcome": {
             "type": ["object", "null"],
             "additionalProperties": false,

@@ -36,7 +36,9 @@ const indexPath = join(tmp, 'knowledge.sqlite');
 let db: DatabaseSync;
 test.before(async () => {
   async function* items() {
-    yield item('1', 'issue', 'Widget stops after reboot', 'Widget stops after reboot', { outcome: { state: 'closed', stateReason: 'completed' } });
+    const threaded = item('1', 'issue', 'Widget stops after reboot', 'Widget stops after reboot', { outcome: { state: 'closed', stateReason: 'completed' } });
+    threaded.chunks.push({ seq: 1, kind: 'comment', heading: null, anchor: null, text: 'Exempt the app from battery optimisation', logs: null, createdAt: '2025-03-02T00:00:00Z', authorRole: 'maintainer' });
+    yield threaded;
     yield item('50', 'pull', 'Fix widget refresh', 'Fix widget refresh after reboot', { outcome: { state: 'merged', linkedIssues: [1, 7] } });
     yield item('51', 'pull', 'Widget rework', 'Widget rework', { outcome: { state: 'closed', linkedIssues: [1] } });
     yield item('2025.4.1', 'release', '2025.4.1', 'What\'s Changed\n* Fix widget refresh by @x in https://github.com/o/r/pull/50\n* Other change in https://github.com/o/r/pull/505', { createdAt: '2025-04-10T00:00:00Z', outcome: { prerelease: false } });
@@ -68,6 +70,10 @@ test('builds a handoff with fixedBy from merged pulls', async () => {
   assert.deepEqual(first.outcome.fixedBy, ['#50']);
   assert.equal(first.outcome.release, '2025.4.1');
   assert.equal(first.outcome.releasesIndexed, true);
+  assert.deepEqual(first.thread, [{ kind: 'comment', role: 'maintainer', date: '2025-03-02', text: 'Exempt the app from battery optimisation' }]);
+  assert.equal(first.threadOmitted, 0);
+  assert.deepEqual(handoff.excerpts.find((e) => e.source === 'docs').thread, []);
+  assert.equal(handoff.version, 2);
   assert.equal(handoff.excerpts.find((e) => e.source === 'pull' && e.url.endsWith('/50')).outcome.release, '2025.4.1');
   assert.equal(handoff.issue.body, 'Widget stops updating');
   assert.equal(handoff.issue.number, 900);

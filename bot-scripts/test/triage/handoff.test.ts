@@ -14,12 +14,19 @@ test('maps a retrieval result to an excerpt with the outcome of its source', () 
   assert.deepEqual(toExcerpt(result({ source: 'pull', outcome: { state: 'merged', mergedAt: '2025-02-01T00:00:00Z', closedAt: '2025-02-01T00:00:00Z' } }), 3, ['#1'], { release: '2025.3.0', releasesIndexed: true }).outcome, { state: 'merged', reason: null, fixedBy: [], solved: null, closedAt: '2025-02-01', release: '2025.3.0', releasesIndexed: true });
   assert.deepEqual(toExcerpt(result({ source: 'pull', outcome: { state: 'closed', closedAt: '2025-04-09T00:00:00Z' } }), 5, []).outcome, { state: 'closed', reason: 'not merged', fixedBy: [], solved: null, closedAt: '2025-04-09', release: null, releasesIndexed: false });
   assert.equal(toExcerpt(result({ text: 'x'.repeat(2000) }), 4, []).text.length, EXCERPT_MAX_CHARS);
+  assert.deepEqual([issue.thread, issue.threadOmitted], [[], 0]);
+  const entry = { kind: 'comment', role: 'maintainer', date: '2025-01-13', text: 'Exempt the app from battery optimisation' };
+  const threaded = toExcerpt(result(), 7, [], undefined, { entries: [entry], omitted: 3 });
+  assert.deepEqual([threaded.thread, threaded.threadOmitted], [[entry], 3]);
 });
 
 test('validates a built handoff and rejects one that does not match the schema', () => {
   const handoff = sampleHandoff();
   assert.equal(validateHandoff(JSON.parse(JSON.stringify(handoff))).issue.number, 7612);
   assert.throws(() => validateHandoff({ ...handoff, excerpts: [{ ...handoff.excerpts[0], url: null }] }), (e) => e instanceof HandoffError && /url/.test(e.message));
-  assert.throws(() => validateHandoff({ ...handoff, version: 2 }), HandoffError);
+  assert.throws(() => validateHandoff({ ...handoff, version: 1 }), HandoffError);
+  const entry = { kind: 'comment', role: 'maintainer', date: '2025-01-13', text: 'Exempt the app' };
+  assert.equal(validateHandoff({ ...handoff, excerpts: [{ ...handoff.excerpts[0], thread: [entry] }] }).excerpts[0].thread.length, 1);
+  assert.throws(() => validateHandoff({ ...handoff, excerpts: [{ ...handoff.excerpts[0], thread: [{ ...entry, role: 'owner' }] }] }), (e) => e instanceof HandoffError && /thread/.test(e.message));
   assert.throws(() => validateHandoff({ ...handoff, extra: 1 }), HandoffError);
 });

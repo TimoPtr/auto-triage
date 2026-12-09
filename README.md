@@ -335,7 +335,10 @@ What happens, in three jobs:
    authors, empty issues, a missing or unusable index, and a best similarity under
    `triage.minSimilarity`. Otherwise it writes the handoff (`schemas/handoff.json`: the cleaned
    issue, up to ten excerpts with ids, source, url, date, audience, outcome and scores, and the
-   confidence thresholds) and uploads it as the `triage-handoff` artifact. A stopped run spends no
+   confidence thresholds; an excerpt of an issue, pull request, discussion or forum topic also
+   carries its `thread`, the other indexed parts of the same conversation with their author role,
+   capped at 3000 characters per excerpt: the opening post first, then accepted answers and
+   maintainer comments, then the rest, newest first) and uploads it as the `triage-handoff` artifact. A stopped run spends no
    agent time and posts nothing. This job holds `issues: write` to remove the `ai-recheck` label;
    that is the one write scope outside the posting job, and no dependency code runs with its token
    (the index restore uses it for the read-only artifact fallback).
