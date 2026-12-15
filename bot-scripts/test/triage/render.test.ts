@@ -26,7 +26,7 @@ test('renders the high tier with both sections, the answer and the footer', () =
   assert.equal(body.split('\n')[0], '<!-- knowledge-bot v0.1.0 run=42 tier=high issue=7612 -->');
   assert.match(body, /\*\*Possibly related to earlier reports\*\*\n- #5610 Widget stops updating after reboot \(closed, fixed by #5644, Jan 2025\)\n/);
   assert.match(body, /\*\*Discussions and docs\*\*\n- Forum: \[Force widget update\]\(https:\/\/community\.example\/t\/9\) \(solved, Mar 2026\)\n- Docs: \[Widgets › Refresh behavior\]\(https:\/\/docs\.example\/widgets#refresh\)\n/);
-  assert.match(body, /Reboot fixes it\.\n\n---\nWas this helpful\?/);
+  assert.match(body, /Reboot fixes it\.\n\n---\nThis comment was posted automatically by a bot that uses AI/);
   assert.ok(body.endsWith(`${FOOTER}\n`));
 });
 

@@ -2,6 +2,9 @@ const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const MARKDOWN_IMAGE = /!\[[^\]]*\]\([^)]*\)/g;
 const HTML_IMAGE = /<img\b[^>]*>/gi;
 const TEMPLATE_LABEL = /^\s*\*\*[^*\n]+:\*\*\s*$/;
+/** A body written with a GitHub issue form opens with a field label; the title may come before it. */
+const FORM_BODY = /^\s*(?:[^\n]+\n\s*)?### [^\n]+\n/;
+const FORM_LABEL = /^### |^_No response_\s*$/;
 const FENCED_BLOCK = /```[^\n]*\n([\s\S]*?)```/g;
 const LOG_LINE = /^[ \t]*(at\s+[\w.$<>]+\(|\d{2}-\d{2}\s\d{2}:\d{2}|[VDIWEF]\/\w+|\w+(Exception|Error)\b)/m;
 
@@ -23,7 +26,8 @@ function looksLikeLog(body: string, maxLogLines: number): boolean {
 
 /**
  * Removes template noise from an issue or comment body and separates logs for
- * the lexical index.
+ * the lexical index. The labels of an issue form are the same in every issue, so
+ * they would match unrelated ones; `###` headings of any other body are kept.
  */
 export function cleanIssueText(markdown: string, { maxLogLines = 5 }: { maxLogLines?: number } = {}): CleanedText {
   const logs: string[] = [];
@@ -39,9 +43,10 @@ export function cleanIssueText(markdown: string, { maxLogLines = 5 }: { maxLogLi
       logs.push(trimmed);
       return '';
     });
+  const isForm = FORM_BODY.test(text);
   text = text
     .split('\n')
-    .filter((line) => !TEMPLATE_LABEL.test(line))
+    .filter((line) => !TEMPLATE_LABEL.test(line) && !(isForm && FORM_LABEL.test(line)))
     .map((line) => line.replace(/[ \t]+$/g, '').replace(/[ \t]{2,}/g, ' '))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')

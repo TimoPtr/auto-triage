@@ -2,7 +2,7 @@ import type { Excerpt, ExcerptOutcome, Handoff } from './handoff.ts';
 import type { Tier, Verdict } from './verdict.ts';
 
 export const MARKER_PREFIX = '<!-- knowledge-bot v';
-export const FOOTER = 'Was this helpful? React with 👍 or 👎 on this comment, or reply to say what was wrong.';
+export const FOOTER = 'This comment was posted automatically by a bot that uses AI, and it can be wrong. Was this helpful? React with 👍 or 👎 on this comment, or reply to say what was wrong.';
 /** Issues about building or contributing may see developer-audience excerpts. */
 export const DEVELOPER_TOPIC = /\b(build|building|builds|gradle|flavou?rs?|submit|submitting|pull request|contribut\w*)\b/i;
 const DUPLICATES_HEADING = '**Possibly related to earlier reports**';
