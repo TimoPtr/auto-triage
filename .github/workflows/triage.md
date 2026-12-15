@@ -211,7 +211,7 @@ safe-outputs:
           type: string
           default: ""
         answer:
-          description: Two to four sentences grounded only in the excerpts and their threads, plain text, no links, no mentions. Only when confidence is 75 or more.
+          description: Two to four sentences grounded only in the excerpts and their threads, plain text, no links, no mentions. Only when confidence is 90 or more.
           required: false
           type: string
           default: ""
@@ -296,7 +296,7 @@ Compare the excerpts with the issue and call the `post_triage_verdict` tool exac
 - `confidence`: 0 to 100, how confident you are that the excerpts cover this issue (an earlier report of the same problem, or documentation that answers it). Below 45 means the excerpts do not help.
 - `duplicates`: the ids of excerpts that describe the same problem, comma-separated; they are shown oldest first. Empty when none.
 - `related`: the ids of excerpts that are related but distinct (same component, a workaround, a documentation page worth reading), comma-separated.
-- `answer`: only when confidence is 75 or more: two to four sentences that answer the issue using nothing but the excerpts and their threads, in plain text, without links, mentions, or quotes of the issue. Say what the linked material concluded (the cause, the workaround, the release that ships the fix) rather than that it exists.
+- `answer`: only when confidence is 90 or more: two to four sentences that answer the issue using nothing but the excerpts and their threads, in plain text, without links, mentions, or quotes of the issue. Say what the linked material concluded (the cause, the workaround, the release that ships the fix) rather than that it exists.
 - `component`: the app component the issue most likely concerns, from the maintainer-facing excerpts (a package or screen name); empty when unclear.
 
 Rules: cite only ids that exist in the file; prefer excerpts whose outcome is closed and fixed over open ones for `duplicates`; a pull request whose outcome is `closed` with reason `not merged` changed nothing, so it is never a fix and never a duplicate, at most `related`; a documentation excerpt is `related`, not a duplicate; when nothing matches, call the tool with a low confidence and empty lists rather than guessing.

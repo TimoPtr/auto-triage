@@ -13,6 +13,18 @@ test('drops bold template labels but keeps their values', () => {
   assert.equal(text, '2026.9.1\n\n14\n\nWidget stops.');
 });
 
+test('drops issue form labels and empty answers but keeps the values', () => {
+  const body = '### The problem\r\n\r\nWidget stops.\r\n\r\n### Companion app logs\r\n\r\n_No response_\r\n\r\n### Which Android version is the device running?\r\n\r\nAndroid 17';
+  assert.equal(cleanIssueText(body).text, 'Widget stops.\n\nAndroid 17');
+  assert.equal(cleanIssueText(`Widget title\n\n${body}`).text, 'Widget title\n\nWidget stops.\n\nAndroid 17');
+});
+
+test('keeps the headings of a body that is not an issue form', () => {
+  const body = '## Problem\n\nTwo causes.\n\n### 1. Refreshes are not serialized\n\nNo lock.';
+  assert.equal(cleanIssueText(body).text, body);
+  assert.equal(cleanIssueText(`Safe rotation\n\n${body}`).text, `Safe rotation\n\n${body}`);
+});
+
 test('moves long fenced blocks and log-like blocks to logs', () => {
   const log = Array.from({ length: 8 }, (_, i) => `10-12 09:15:${i} E/WidgetProvider: boom ${i}`).join('\n');
   const body = `Widget stops.\n\n\`\`\`\n${log}\n\`\`\`\n\nShort fence:\n\n\`\`\`yaml\nkey: value\n\`\`\``;
