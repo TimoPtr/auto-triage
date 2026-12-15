@@ -44,7 +44,7 @@ test('trims the answer at its maximum length', () => {
 
 test('keeps the component to one escaped line of bounded length', () => {
   const verdict = parseVerdict({ items: [item({ confidence: '50', component: ' <b>widgets</b>\n@me  [x](http://e) ' })] }, handoff);
-  assert.equal(verdict.component, 'widgets me \\[x\\]\\(http://e\\)');
+  assert.equal(verdict.component, 'widgets me \\[x\\]\\(http\\://e\\)');
   const long = parseVerdict({ items: [item({ confidence: '50', component: 'w'.repeat(COMPONENT_MAX_CHARS + 50) })] }, handoff);
   assert.equal(long.component, 'w'.repeat(COMPONENT_MAX_CHARS));
   assert.equal(parseVerdict({ items: [item({ confidence: '50', component: '<img src=x>' })] }, handoff).component, null);

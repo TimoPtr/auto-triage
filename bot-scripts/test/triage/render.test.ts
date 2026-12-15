@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderComment, sanitizeAnswer, marker, parseMarker, excerptLine, FOOTER } from '../../src/triage/render.ts';
+import { renderComment, sanitizeAnswer, marker, parseMarker, excerptLine, escapeInline, FOOTER } from '../../src/triage/render.ts';
 import { toExcerpt, type Handoff } from '../../src/triage/handoff.ts';
 import type { Verdict } from '../../src/triage/verdict.ts';
 import { result, sampleHandoff } from './fixtures.ts';
@@ -101,7 +101,7 @@ test('returns null when nothing is visible and parses its own marker', () => {
 test('escapes markdown, html and mentions in titles and headings', () => {
   const hostile = toExcerpt(result({ source: 'docs', origin: 'o/docs', sourceId: 'h', url: 'https://docs.example/h', title: 'Crash [see](http://evil) @admin <b>x</b>', heading: '*bold* `code`', createdAt: '1970-01-01T00:00:00Z', outcome: null }), 7, []);
   const line = excerptLine(hostile, 'o/r');
-  assert.equal(line, '- Docs: [Crash \\[see\\]\\(http://evil\\) admin x › \\*bold\\* \\`code\\`](https://docs.example/h)');
+  assert.equal(line, '- Docs: [Crash \\[see\\]\\(http\\://evil\\) admin x › \\*bold\\* \\`code\\`](https://docs.example/h)');
   const issueLine = excerptLine(toExcerpt(result({ title: 'Ping @someone\nnext line' }), 8, []), 'o/r');
   assert.equal(issueLine, '- #5610 Ping someone next line (closed, completed, Jan 2025)');
 });
@@ -123,4 +123,19 @@ test('escapes what would open a heading, a list, a quote or a rule at the start 
 
 test('escapes markdown in the answer and neutralises issue references and bare links', () => {
   assert.equal(sanitizeAnswer('Fix in #5610 and www.evil.example //cdn.evil/x *bold* _u_ `code` [x](y) a|b'), 'Fix in `#5610` and \\*bold\\* \\_u\\_ \\`code\\` x a\\|b');
+});
+
+/** Texts that used to come out as a mention or a link once a removal joined their pieces. */
+const REASSEMBLED = ['@@someone hi', '@<b>@someone</b> hi', '&#64;someone hi', 'w@ww.evil.example/x', 'h@ttps://evil.example', 'ht<b>tps://evil.example', 'WWW.evil.example', 'HTTPS://evil.example', 'htt[p](x)s://evil.example', 'w[w](x)w.evil.example'];
+
+test('neither an answer nor a title can carry a mention or a link', () => {
+  for (const text of REASSEMBLED) {
+    for (const out of [sanitizeAnswer(text), escapeInline(text)]) {
+      assert.doesNotMatch(out, /@|(?<!\\):\/\/|www\.|(?<!\\)&/i, `${text} => ${out}`);
+    }
+  }
+});
+
+test('a title keeps its readable text when a url in it is made inert', () => {
+  assert.equal(escapeInline('Cannot open https://ha.example/x & www.ha.example'), 'Cannot open https\\://ha.example/x \\& www\\.ha.example');
 });
