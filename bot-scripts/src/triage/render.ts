@@ -21,16 +21,29 @@ export function parseMarker(body: string): { version: string; runId: string; tie
   return m ? { version: m[1], runId: m[2], tier: m[3], issue: Number(m[4]) } : null;
 }
 
-const MARKDOWN_SPECIALS = /[\\`*_[\]()<>!|~]/g;
+const MARKDOWN_SPECIALS = /[\\`*_[\]()<>!|~&]/g;
 /** What makes a line a heading, a list item, a rule or a setext underline when it opens the line. */
 const LINE_OPENERS = /^([-+#=]|\d+[.)])/;
 
-/** Index text shown inline: no html, no markdown syntax, no mentions, one line. */
-export function escapeInline(text: string): string {
+/** Html and every `@` removed. Runs before any other step, so no later removal can join the pieces of a mention. */
+function stripMarkup(text: string): string {
+  return text.replace(/<[^>]*>/g, '').replace(/@/g, '');
+}
+
+/**
+ * Markdown syntax and entities escaped, and the `://` and `www.` GitHub would turn into a link
+ * broken by an escape that does not show. Only adds characters, so it is the last word on links.
+ */
+function escapeMarkdown(text: string): string {
   return text
-    .replace(/<[^>]*>/g, '')
-    .replace(/@(?=\w)/g, '')
     .replace(MARKDOWN_SPECIALS, (c) => `\\${c}`)
+    .replace(/:(?=\/\/)/g, '\\:')
+    .replace(/(www)\./gi, '$1\\.');
+}
+
+/** Index text shown inline: no html, no markdown syntax, no mentions, no links, one line. */
+export function escapeInline(text: string): string {
+  return escapeMarkdown(stripMarkup(text))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -45,17 +58,15 @@ export function safeUrl(url: string): string | null {
 
 /**
  * Model text as plain prose: html removed, links reduced to their label, url-like
- * tokens dropped, mentions broken, markdown escaped (including what would open a
+ * tokens dropped, mentions removed, markdown escaped (including what would open a
  * heading, a list or a rule at the start of a line), issue references kept out of
  * GitHub's autolinking by a code span.
  */
 export function sanitizeAnswer(text: string): string {
-  return text
-    .replace(/<[^>]*>/g, '')
+  const prose = stripMarkup(text)
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/(https?:\/\/|\/\/|www\.)\S+/g, '')
-    .replace(/@(?=\w)/g, '')
-    .replace(MARKDOWN_SPECIALS, (c) => `\\${c}`)
+    .replace(/(https?:\/\/|\/\/|www\.)\S+/gi, '');
+  return escapeMarkdown(prose)
     .replace(/#(\d+)/g, '`#$1`')
     .split('\n').map((line) => escapeLineOpener(line.replace(/[ \t]{2,}/g, ' ').trim())).join('\n')
     .replace(/\n{3,}/g, '\n\n')
