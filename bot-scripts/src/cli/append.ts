@@ -19,7 +19,7 @@ const { values } = parseArgs({
 });
 
 if (!values.config || !values.index || !values.repo || !values.item) {
-  console.error('usage: append --config <knowledge-bot.yaml> --index <knowledge.sqlite> --repo owner/repo --item issue:<n>|pull:<n> [--raw <sqlite>] [--model-cache <dir>]');
+  console.error('usage: append --config <knowledge-bot.yaml> --index <knowledge.sqlite> --repo owner/repo --item issue:<n>|pull:<n>|commit:<sha> [--raw <sqlite>] [--model-cache <dir>]');
   process.exit(2);
 }
 const token = process.env.GITHUB_TOKEN;
