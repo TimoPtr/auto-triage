@@ -13,7 +13,7 @@ on:  # yamllint disable-line rule:truthy
         type: string
         default: .github/knowledge-bot.yaml
       item:
-        description: issue:<n> or pull:<n>
+        description: issue:<n>, pull:<n>, or commit:<sha> for the pull request merged by that commit
         type: string
         required: true
       retention-days:
@@ -33,7 +33,7 @@ jobs:
       group: knowledge-index-${{ inputs.slug }}
       cancel-in-progress: false
       queue: max
-    # The callers' close events only get read access to the default branch's caches, and the index is published there.
+    # A caller's issues event only gets read access to the default branch's caches, and the index is published there.
     # The job runs the code of the nightly build on the items that build reads, and checks out no pull request code.
     cache-mode: write
     permissions:
@@ -81,7 +81,7 @@ jobs:
           set -euo pipefail
           node "$BOT_SCRIPTS_DIR/src/cli/append.ts" --config "$CONFIG" --index "$INDEX" \
             --model-cache "$KB_MODEL_CACHE" --repo "$REPO" --item "$ITEM" | tee -a "$GITHUB_STEP_SUMMARY"
-      # Only a changed index is worth a new cache entry and artifact; a bot pull request that was never indexed is not.
+      # Only a changed index is worth a new cache entry and artifact; a bot pull request that was never indexed, or a push that merged none, is not.
       - if: steps.append.outputs.changed == 'true'
         uses: ./.knowledge-bot/auto-triage/actions/publish-index
         with:

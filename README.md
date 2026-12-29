@@ -231,16 +231,17 @@ android caller exposes it on `workflow_dispatch`).
 ### Append on close
 
 `append-on-close.yml` upserts one item in place, so a resolution is searchable shortly after the
-issue or pull request closes. Inputs: `slug`, `config`, `item` (`issue:<n>` or `pull:<n>`) and
-`retention-days` (default 7, as for the build).
+issue closes or the pull request merges. Inputs: `slug`, `config`, `item` and `retention-days`
+(default 7, as for the build). `item` is `issue:<n>`, `pull:<n>`, or `commit:<sha>` for the pull
+request merged by that commit.
 
     name: Knowledge index append
 
     on: # yamllint disable-line rule:truthy
       issues:
         types: [closed]
-      pull_request_target:
-        types: [closed]
+      push:
+        branches: [main]
 
     permissions: {}
 
@@ -252,21 +253,23 @@ issue or pull request closes. Inputs: `slug`, `config`, `item` (`issue:<n>` or `
           actions: read
         with:
           slug: android
-          item: ${{ github.event_name == 'issues' && format('issue:{0}', github.event.issue.number) || format('pull:{0}', github.event.pull_request.number) }}
+          item: ${{ github.event_name == 'issues' && format('issue:{0}', github.event.issue.number) || format('commit:{0}', github.sha) }}
 
 Builds and appends of one slug share a concurrency group with `queue: max`, so an append waits for a
 running build and closes that pile up during a long build run one after the other, in order. GitHub
 keeps up to 100 pending runs per group; beyond that a close shows as cancelled and is covered by the
-next nightly build. An append that changes nothing (a bot pull request that was never indexed)
-publishes nothing.
+next nightly build. An append that changes nothing (a bot pull request that was never indexed, a
+push that merged no pull request) publishes nothing.
 
-`pull_request_target` is deliberate: a `pull_request` run from a fork writes the cache into the
-fork's scope, invisible to the nightly build. The called workflow never checks out pull request
-code; it reads the API with the workflow token only.
+A pull request is appended from the push of its merge commit to the default branch, not from a pull
+request event. A `pull_request` run writes the cache into the scope of the pull request, invisible
+to the nightly build, and GitHub blocks `pull_request_target` in public repositories by default. The
+called workflow asks the API for the pull request whose merge commit is the pushed one, whatever the
+merge method, and checks out no pull request code. A pull request closed without a merge waits for
+the next nightly build.
 
-GitHub gives a run triggered by `issues` or `pull_request_target` read-only access to the caches of
-the default branch, so the append job declares `cache-mode: write` to publish the index where the
-triage restores it. It adds no input the nightly build does not already read with write access: the
+GitHub gives a run triggered by `issues` read-only access to the caches of the default branch, so
+the append job declares `cache-mode: write` to publish the index where the triage restores it. It adds no input the nightly build does not already read with write access: the
 same scripts index the same issue or pull request. A caller that sets `cache-mode: read` on its job
 is refused at start-up.
 

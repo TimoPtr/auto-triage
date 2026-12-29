@@ -52,6 +52,6 @@ test('the index writers share one concurrency group and queue instead of replaci
 });
 
 test('the append job can write the cache it publishes the index to', () => {
-  // issues and pull_request_target runs only read the default branch's caches unless the job asks for more
+  // issues runs only read the default branch's caches unless the job asks for more
   assert.match(read('../../../.github/workflows/append-on-close.yml'), /\n {4}cache-mode: write\n/);
 });
